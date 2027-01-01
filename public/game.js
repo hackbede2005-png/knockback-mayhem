@@ -169,7 +169,6 @@
   let fpsCap = ['auto', '60', '120', '144'].includes(LS.get('km_fps_cap', 'auto')) ? LS.get('km_fps_cap', 'auto') : 'auto';
   let showFps = LS.get('km_show_fps', '0') === '1';
   let campaignUnlocked = Math.max(1, Math.min(TOTAL_STAGES, Number(LS.get('km_campaign_unlocked', '1')) || 1));
-  let unlockAllTest = false;
 
   // --- Shared Player Loadout (auto-migrates old saved weapon IDs cleanly) ---
   const savedMeleeRaw = LS.get('km_melee', '');
@@ -1522,7 +1521,7 @@
   populateMapSelect($('qs-map'), 'sakura');
 
   function isStageUnlocked(stageId) {
-    return unlockAllTest || stageId <= campaignUnlocked;
+    return stageId <= campaignUnlocked;
   }
 
   function renderSinglePlayerView() {
@@ -1537,7 +1536,6 @@
     $('sp-campaign-prematch').classList.toggle('hidden', !inCampaignPrematch);
     $('sp-panel-quick').classList.toggle('hidden', !inQuick);
 
-    $('btn-unlock-all-campaign').classList.toggle('hidden', !inCampaignSelect);
     $('btn-sp-start').classList.toggle('hidden', inCampaignSelect);
     $('btn-sp-back').querySelector('span').textContent = inCampaignPrematch ? 'Chọn màn khác' : 'Back';
 
@@ -1561,14 +1559,6 @@
 
   $('sp-tab-campaign').addEventListener('click', () => { safeAudio('playClick'); setSinglePlayerTab('campaign'); });
   $('sp-tab-quick').addEventListener('click', () => { safeAudio('playClick'); setSinglePlayerTab('quick'); });
-
-  $('btn-unlock-all-campaign').addEventListener('click', () => {
-    safeAudio('playClick');
-    unlockAllTest = !unlockAllTest;
-    $('btn-unlock-all-campaign').classList.toggle('active', unlockAllTest);
-    $('unlock-all-label').textContent = unlockAllTest ? 'Đang mở hết (Test ON)' : 'Mở khóa hết (Test)';
-    renderCampaignGrid();
-  });
 
   function updateCampaignHoverMap(stageId, animate = true) {
     const st = CAMPAIGN_STAGES.find((s) => s.id === stageId) || CAMPAIGN_STAGES[0];
