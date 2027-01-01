@@ -1,7 +1,6 @@
 // Cau hinh dia chi Server Multiplayer Online (Render.com)
-// - De trong '' khi chay local (localhost:3000 hoac LAN / Radmin VPN).
-// - Sau khi deploy server.js len Render.com, dan URL Render vao day, vi du:
-//   BACKEND_URL: 'https://knockback-mayhem-server.onrender.com'
+// - Khi chay local (localhost:3000 hoac LAN / Radmin VPN), game tu dong dung server local.
+// - Khi chay tren Cloudflare Pages, game tu dong ket noi WebSocket toi Render server ben duoi:
 window.KM_CONFIG = {
-  BACKEND_URL: ''
+  BACKEND_URL: 'https://knockback-mayhem-server.onrender.com'
 };
