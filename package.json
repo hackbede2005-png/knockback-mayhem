@@ -1,0 +1,13 @@
+﻿{
+  "name": "knockback-mayhem",
+  "version": "1.0.0",
+  "description": "Gun Mayhem / Smash Bros style platform shooter with LAN/Online Node.js multiplayer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:pages": "node scripts/build-pages.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

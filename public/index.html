@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Knockback Mayhem — Gun Mayhem 3 Redux v0.8</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css?v=33" />
+</head>
+<body>
+  <div id="viewport-frame">
+    <div id="stage-shell" class="res-auto">
+      <!-- PERSISTENT PIXIJS V8 GPU STAGE (Title Attract Battle + Active Gameplay) -->
+      <div id="pixi-stage"></div>
+
+      <!-- OPTIONAL TOP-LEFT FPS COUNTER BADGE -->
+      <div id="fps-counter" class="fps-counter hidden">0 FPS</div>
+
+      <!-- OPENING CINEMATIC SPLASH OVERLAY (FIRST SCREEN ON LOAD) -->
+      <div id="splash-overlay" class="splash-overlay">
+        <div class="splash-card">
+          <img
+            src="/assets/ui/icon_headphones.png"
+            alt="Headphones"
+            class="splash-headphone-ico"
+            onerror="this.style.display='none'"
+          />
+          <div class="splash-kicker">KNOCKBACK MAYHEM · REDUX</div>
+          <h1 class="splash-title">TRẢI NGHIỆM ÂM THANH &amp; CỐT TRUYỆN</h1>
+          <p class="splash-line">Hãy đeo tai nghe để thưởng thức trọn vẹn âm thanh &amp; nhạc nền.</p>
+          <p class="splash-line accent">Khuyến nghị vào chế độ Campaign và theo dõi đầy đủ cốt truyện 10 màn chơi.</p>
+          <button id="btn-splash-enter" class="splash-enter-btn" type="button">BẮT ĐẦU / VÀO GAME</button>
+        </div>
+      </div>
+
+      <!-- CINEMATIC SLIDESHOW CUTSCENE OVERLAY -->
+      <div id="cutscene-overlay" class="cutscene-overlay hidden">
+        <div class="cs-topbar">
+          <div class="cs-meta">
+            <span id="cs-title" class="cs-title">MÀN 1</span>
+            <span id="cs-counter" class="cs-counter">1 / 3</span>
+          </div>
+          <div class="cs-top-actions">
+            <button id="btn-cs-voice" class="cs-ctrl-btn" type="button">GIỌNG ĐỌC: BẬT</button>
+            <button id="btn-cs-skip" class="cs-ctrl-btn skip" type="button">BỎ QUA (ESC)</button>
+          </div>
+        </div>
+
+        <div id="cs-stage" class="cs-stage">
+          <img id="cs-img" class="cs-img" src="" alt="Story" />
+          <div class="cs-vignette"></div>
+        </div>
+
+        <div class="cs-dialogue-bar">
+          <div class="cs-dialogue-inner">
+            <div id="cs-speaker" class="cs-speaker">NGƯỜI KỂ CHUYỆN</div>
+            <p id="cs-text" class="cs-text"></p>
+          </div>
+          <button id="btn-cs-next" class="cs-next-btn" type="button">TIẾP TỤC (SPACE)</button>
+        </div>
+      </div>
+
+      <!-- CHAPTER 2 EPILOGUE REVEAL OVERLAY -->
+      <div id="epilogue-overlay" class="epilogue-overlay hidden">
+        <div class="epilogue-card">
+          <div class="epilogue-kicker">KẾT THÚC CHƯƠNG I</div>
+          <h1 class="epilogue-title">CHAPTER 2 ?????</h1>
+          <p class="epilogue-sub">Hành trình của Kẻ Quên Lãng vẫn chưa kết thúc...</p>
+          <button id="btn-epilogue-home" class="gm3-btn gm3-btn-orange" type="button">TRỞ VỀ SẢNH</button>
+        </div>
+      </div>
+
+      <!-- GRAPH-EDITOR EASING SCREEN TRANSITION WIPE -->
+      <div id="screen-transition" class="screen-transition" aria-hidden="true">
+        <div class="trans-slash slash-1"></div>
+        <div class="trans-slash slash-2"></div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- 1. TITLE SCREEN (Live 2-AI Battle + GM3 Hover Ribbon + v0.8)     -->
+      <!-- ================================================================ -->
+      <section id="screen-title" class="overlay-screen">
+        <div class="title-vignette"></div>
+
+        <!-- User's Logo Top-Left -->
+        <div class="title-logo-wrap">
+          <img
+            id="title-logo-img"
+            class="title-logo"
+            src="/assets/ui/logo.png?v=11"
+            alt="Knockback Mayhem"
+          />
+          <div id="title-logo-fallback" class="title-logo-fallback hidden">
+            KNOCKBACK <span>MAYHEM</span>
+            <small>REDUX · PIXIJS GPU</small>
+          </div>
+        </div>
+
+        <!-- Full-Width Semi-Transparent Dark Hover Ribbon -->
+        <div id="title-hover-ribbon" class="title-hover-ribbon hidden">
+          <div class="ribbon-inner">
+            <span class="ribbon-accent"></span>
+            <p id="title-hover-desc" class="ribbon-desc"></p>
+          </div>
+        </div>
+
+        <!-- Gun Mayhem 3 Right-Aligned Text Menu Stack -->
+        <nav id="title-menu-list" class="title-menu-list" aria-label="Main Menu">
+          <button
+            class="title-menu-item"
+            data-screen="singleplayer"
+            data-desc="Chinh phục 10 màn Campaign trên 10 bản đồ độc nhất &amp; Boss Cuối Sấm Sét, hoặc Đấu Nhanh với Bot AI 3 cấp độ."
+          >
+            Campaign
+          </button>
+          <button
+            class="title-menu-item"
+            data-screen="custom"
+            data-desc="Tự do tùy chỉnh chế độ FFA / Team Deathmatch, 10 bản đồ lật gương, hòm súng, Perk và tối đa 4 người chơi / AI."
+          >
+            Custom Game
+          </button>
+          <button
+            class="title-menu-item"
+            data-screen="multiplayer"
+            data-desc="Tạo phòng hoặc nhập mã 4 ký tự để chiến cùng bạn bè qua LAN / Wi-Fi / Online."
+          >
+            Multiplayer
+          </button>
+          <button
+            class="title-menu-item"
+            data-screen="settings"
+            data-desc="Tùy chỉnh độ phân giải màn hình, Toàn màn hình, âm lượng Nhạc / SFX, đồ họa PixiJS và xem phím điều khiển."
+          >
+            Controls &amp; Settings
+          </button>
+          <button
+            class="title-menu-item"
+            data-screen="credits"
+            data-desc="Thông tin tác giả Subin, đội ngũ thiết kế và thư viện PixiJS v8 / ParticleFX / CC0 SFX."
+          >
+            Credits
+          </button>
+        </nav>
+
+        <!-- Bottom-Left Sleek BGM Selector (Zero-Emoji SVG) -->
+        <div id="title-bgm-widget" class="title-bgm-widget">
+          <div class="bgm-bars" id="title-bgm-bars" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="bgm-meta">
+            <span class="bgm-label">BGM</span>
+            <strong id="title-bgm-name" class="bgm-track-name">Heavy Caliber</strong>
+          </div>
+          <button id="btn-title-bgm-next" class="bgm-btn" title="Đổi bài nhạc nền">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+              <path d="M5 5v14l10-7L5 5zm11 0h3v14h-3V5z"/>
+            </svg>
+          </button>
+          <button id="btn-title-bgm-mute" class="bgm-btn" title="Bật / Tắt nhạc nền">
+            <svg id="ico-bgm-on" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+            </svg>
+            <svg id="ico-bgm-off" class="hidden" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+              <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="title-version-badge">v0.8</div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- 2. SINGLE PLAYER (10-Stage 2-Step Campaign + Quick Solo)         -->
+      <!-- ================================================================ -->
+      <section id="screen-singleplayer" class="overlay-screen gm3-shell hidden">
+        <header class="gm3-header">
+          <div class="gm3-header-left">
+            <h1 class="gm3-title">CAMPAIGN</h1>
+            <div class="gm3-subtabs">
+              <button id="sp-tab-campaign" class="gm3-subtab active" data-sptab="campaign">
+                <img class="ui-ico sm" src="/assets/icons/ui_trophy.png?v=11" alt="" />
+                <span>Campaign (10 Màn)</span>
+              </button>
+              <button id="sp-tab-quick" class="gm3-subtab" data-sptab="quick">
+                <img class="ui-ico sm" src="/assets/icons/ui_play.png?v=11" alt="" />
+                <span>Đấu Nhanh (Quick Solo)</span>
+              </button>
+            </div>
+          </div>
+          <div class="gm3-header-right">
+            <button id="btn-unlock-all-campaign" class="gm3-tool-btn" title="Mở khóa tạm thời tất cả 10 màn để thử ngay">
+              <img class="ui-ico xs" src="/assets/icons/ui_lock.png?v=11" alt="" />
+              <span id="unlock-all-label">Mở khóa hết (Test)</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="gm3-body">
+          <!-- CAMPAIGN STEP A: 10-STAGE GRID + CLEAN LARGE MAP PREVIEW -->
+          <div id="sp-campaign-select" class="sp-campaign-select">
+            <div class="campaign-list-col">
+              <div class="section-kicker">CHỌN MÀN THỬ THÁCH (10 BẢN ĐỒ ĐỘC NHẤT)</div>
+              <div id="campaign-grid" class="campaign-grid"></div>
+            </div>
+
+            <aside class="camp-hover-preview-pane">
+              <div class="camp-hover-frame">
+                <img id="camp-hover-map-img" src="/assets/maps/sakura_tree.png" alt="Bản đồ màn chơi" />
+                <div class="camp-hover-gradient"></div>
+                <div class="camp-hover-caption">
+                  <img id="camp-hover-map-ico" class="map-ico md" src="/assets/icons/map_sakura.png?v=11" alt="" />
+                  <div>
+                    <div id="camp-hover-stage-num" class="camp-hover-kicker">MÀN 1 / 10</div>
+                    <h2 id="camp-hover-map-name" class="camp-hover-title">Cây Hoa Anh Đào</h2>
+                  </div>
+                </div>
+              </div>
+              <p class="camp-select-hint">Di chuột vào từng màn để xem trước đấu trường — Nhấp vào màn đã mở để sang màn hình chuẩn bị trang bị.</p>
+            </aside>
+          </div>
+
+          <!-- CAMPAIGN STEP B: DEDICATED GUN MAYHEM 3 PRE-MATCH SCREEN -->
+          <div id="sp-campaign-prematch" class="sp-prematch-layout hidden">
+            <!-- Left: Clean White Player Card (GM3 Style + Local 2P Co-op Toggle) -->
+            <div class="pm-white-card">
+              <div class="pm-coop-toggle-bar">
+                <button id="pm-mode-solo" class="pm-coop-btn active" type="button">1 NGƯỜI (SOLO)</button>
+                <button id="pm-mode-coop" class="pm-coop-btn" type="button">2 NGƯỜI CO-OP (CHUNG MÁY)</button>
+              </div>
+
+              <div class="pm-card-header">
+                <span class="pm-card-kicker">HỒ SƠ CHIẾN BINH</span>
+                <div id="pm-player-tabs" class="pm-player-tabs hidden">
+                  <button id="pm-tab-p1" class="pm-ptab active" type="button">PLAYER 1</button>
+                  <button id="pm-tab-p2" class="pm-ptab" type="button">PLAYER 2</button>
+                </div>
+                <span id="pm-solo-tag" class="pm-card-tag">PLAYER 1</span>
+              </div>
+
+              <label class="pm-name-field">
+                <span>Tên nhân vật</span>
+                <input id="pm-player-name" type="text" maxlength="16" value="Player 1" placeholder="Nhập tên..." />
+              </label>
+
+              <div id="pm-avatar-preview" class="pm-avatar-stage"></div>
+
+              <div class="pm-loadout-readout" id="pm-loadout-summary"></div>
+
+              <div class="pm-wardrobe-block">
+                <div class="pm-wardrobe-head">
+                  <span>TRANG PHỤC (48 MÓN)</span>
+                  <span id="pm-outfit-summary" class="outfit-mini-label">Mặc định</span>
+                </div>
+                <div class="outfit-btn-row">
+                  <button id="pm-btn-hat" class="outfit-pick-btn light" type="button">HAT</button>
+                  <button id="pm-btn-shirt" class="outfit-pick-btn light" type="button">SHIRT</button>
+                  <button id="pm-btn-face" class="outfit-pick-btn light" type="button">FACE</button>
+                </div>
+              </div>
+
+              <div class="pm-color-strip">
+                <span class="pm-color-label">COLOR</span>
+                <div id="pm-loadout-swatches" class="color-swatches"></div>
+              </div>
+
+              <div class="pm-action-row">
+                <button id="pm-btn-gun" class="gm3-chip-btn gun-chip" type="button">
+                  <img class="ui-ico sm" src="/assets/icons/ui_gun.png?v=11" alt="" />
+                  <span>GUN</span>
+                </button>
+                <button id="pm-btn-perk" class="gm3-chip-btn perk-chip" type="button">
+                  <img class="ui-ico sm" src="/assets/icons/ui_perk.png?v=11" alt="" />
+                  <span>PERK</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right: Framed Map Preview + Stage Title + Rules -->
+            <div class="pm-stage-card">
+              <div class="pm-map-frame">
+                <img id="pm-map-img" src="/assets/maps/sakura_tree.png" alt="Bản đồ" />
+                <div class="pm-map-overlay-bar">
+                  <img id="pm-map-ico" class="map-ico sm" src="/assets/icons/map_sakura.png?v=11" alt="" />
+                  <span id="pm-map-name">Cây Hoa Anh Đào</span>
+                </div>
+              </div>
+
+              <div class="pm-stage-meta">
+                <div class="pm-badge-row">
+                  <span id="pm-stage-badge" class="stage-pill">MÀN 1 / 10</span>
+                  <span id="pm-diff-badge" class="diff-pill">AI: Dễ</span>
+                  <button id="btn-pm-story" class="btn-pm-story" type="button">CỐT TRUYỆN</button>
+                </div>
+                <h2 id="pm-stage-name" class="pm-stage-title">Khởi Động Anh Đào</h2>
+                <p id="pm-stage-sub" class="pm-stage-sub"></p>
+                <div id="pm-rules-tags" class="rules-tags"></div>
+                <div id="pm-rules-desc" class="pm-rules-desc"></div>
+                <div id="pm-enemies-list" class="enemies-summary"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- QUICK SOLO VIEW -->
+          <div id="sp-panel-quick" class="sp-quick-layout hidden">
+            <div class="quick-col-left">
+              <div class="gm3-panel-card">
+                <div class="section-kicker">THIẾT LẬP ĐẤU NHANH</div>
+                <div class="gm3-form-grid">
+                  <label class="gm3-field">
+                    <span>Bản đồ (10 đấu trường)</span>
+                    <div class="select-with-ico">
+                      <img id="qs-map-ico" class="map-ico sm" src="/assets/icons/map_sakura.png?v=11" alt="" />
+                      <select id="qs-map"></select>
+                    </div>
+                  </label>
+                  <label class="gm3-field">
+                    <span>Số lượng Bot AI</span>
+                    <select id="qs-bots">
+                      <option value="1" selected>1 Bot</option>
+                      <option value="2">2 Bot (Hỗn chiến)</option>
+                      <option value="3">3 Bot (Siêu loạn)</option>
+                    </select>
+                  </label>
+                  <label class="gm3-field">
+                    <span>Độ khó Bot AI</span>
+                    <select id="qs-diff">
+                      <option value="easy">Dễ</option>
+                      <option value="normal" selected>Bình thường</option>
+                      <option value="hard">Khó (Siêu khôn)</option>
+                    </select>
+                  </label>
+                  <label class="gm3-field">
+                    <span>Số mạng</span>
+                    <select id="qs-stocks">
+                      <option value="3">3 mạng</option>
+                      <option value="5" selected>5 mạng</option>
+                      <option value="7">7 mạng</option>
+                      <option value="9">9 mạng</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="gm3-toggle-row">
+                  <input id="qs-mirrored" type="checkbox" />
+                  <span>Lật gương bản đồ (Mirrored)</span>
+                </label>
+
+                <div class="quick-loadout-box" style="margin-top:12px;">
+                  <div class="ql-head">
+                    <span>TRANG BỊ CỦA BẠN</span>
+                    <span id="qs-loadout-summary" class="ql-summary"></span>
+                  </div>
+                  <div class="ql-btn-row">
+                    <button id="qs-loadout-gun" class="gm3-chip-btn gun-chip" type="button">
+                      <img class="ui-ico sm" src="/assets/icons/ui_gun.png?v=11" alt="" />
+                      <span>GUN</span>
+                    </button>
+                    <button id="qs-loadout-perk" class="gm3-chip-btn perk-chip" type="button">
+                      <img class="ui-ico sm" src="/assets/icons/ui_perk.png?v=11" alt="" />
+                      <span>PERK</span>
+                    </button>
+                  </div>
+                  <div class="wardrobe-mini">
+                    <div class="wardrobe-mini-head">
+                      <span>TRANG PHỤC &amp; MÀU SẮC</span>
+                      <span id="qs-outfit-summary" class="outfit-mini-label dark">Mặc định</span>
+                    </div>
+                    <div class="outfit-btn-row compact">
+                      <button id="qs-btn-hat" class="outfit-pick-btn" type="button">HAT</button>
+                      <button id="qs-btn-shirt" class="outfit-pick-btn" type="button">SHIRT</button>
+                      <button id="qs-btn-face" class="outfit-pick-btn" type="button">FACE</button>
+                    </div>
+                    <div id="qs-loadout-swatches" class="color-swatches"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="quick-col-right">
+              <div class="gm3-panel-card preview-card-tall">
+                <div class="section-kicker">XEM TRƯỚC BẢN ĐỒ</div>
+                <div class="big-map-preview">
+                  <img id="qs-map-preview" src="/assets/maps/sakura_tree.png" alt="Map Preview" />
+                </div>
+                <p class="quick-tip">
+                  Mẹo: Hòm súng chính &amp; 8 viên Power-Up rơi ngẫu nhiên trong trận. Bom nổ sau 1.2 giây nhấp nháy — đẩy đối thủ vượt quá 300% sát thương để kích nổ Overload KO!
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="gm3-footer">
+          <button id="btn-sp-back" class="gm3-btn gm3-btn-red">
+            <span>Back</span>
+          </button>
+          <button id="btn-sp-start" class="gm3-btn gm3-btn-green hidden">
+            <img class="ui-ico sm" src="/assets/icons/ui_play.png?v=11" alt="" />
+            <span>Start Game!</span>
+          </button>
+        </footer>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- 3. CUSTOM GAME 3-STEP WIZARD                                     -->
+      <!-- ================================================================ -->
+      <section id="screen-custom" class="overlay-screen gm3-shell hidden">
+        <header class="gm3-header">
+          <div class="gm3-header-left">
+            <h1 class="gm3-title">CUSTOM GAME</h1>
+            <div id="cg-step-pills" class="wizard-steps">
+              <button class="cg-step-pill active" data-step="1">1. Chế độ</button>
+              <span class="wizard-arrow">/</span>
+              <button class="cg-step-pill" data-step="2">2. Bản đồ</button>
+              <span class="wizard-arrow">/</span>
+              <button class="cg-step-pill" data-step="3">3. Người chơi &amp; AI</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="gm3-body">
+          <!-- STEP 1: SELECT MODE -->
+          <div id="cg-step-1" class="cg-step-panel cg-mode-layout">
+            <div class="cg-mode-list">
+              <div class="section-kicker">CHỌN CHẾ ĐỘ THI ĐẤU</div>
+              <button id="cg-mode-ffa" class="gm3-mode-bar active" data-mode="ffa">
+                <div class="mode-bar-text">
+                  <strong>Free For All</strong>
+                  <span>Hỗn chiến tự do — mọi người đấu với nhau</span>
+                </div>
+                <span class="mode-check" aria-hidden="true"></span>
+              </button>
+              <button id="cg-mode-tdm" class="gm3-mode-bar" data-mode="tdm">
+                <div class="mode-bar-text">
+                  <strong>Team Deathmatch</strong>
+                  <span>Đấu đội Xanh vs Đỏ — không bắn trúng đồng đội</span>
+                </div>
+                <span class="mode-check" aria-hidden="true"></span>
+              </button>
+
+              <button id="btn-cg-options" class="gm3-options-btn">
+                <img class="ui-ico sm" src="/assets/icons/ui_settings.png?v=11" alt="" />
+                <span>Custom Options (Số mạng · Hòm súng · 14 Vũ khí)</span>
+              </button>
+            </div>
+
+            <div class="gm3-white-rules-card">
+              <div class="rules-ribbon">LUẬT THI ĐẤU</div>
+              <h2 id="cg-rules-title">Free For All</h2>
+              <p id="cg-rules-desc">
+                Tất cả đấu sĩ tự do giao tranh. Bắn hoặc chém để đẩy đối thủ bay khỏi sàn đấu — hoặc tích trên 300% sát thương để kích nổ Overload KO! Người sống sót cuối cùng sẽ chiến thắng.
+              </p>
+              <div class="rules-divider"></div>
+              <div class="rules-summary-title">TÙY CHỈNH HIỆN TẠI</div>
+              <div id="cg-options-summary" class="rules-summary-grid"></div>
+            </div>
+          </div>
+
+          <!-- STEP 2: MAP SELECTION (ALL 10 MAPS + CUSTOM MAP ICONS) -->
+          <div id="cg-step-2" class="cg-step-panel cg-map-layout hidden">
+            <div class="cg-map-sidebar">
+              <div class="section-kicker">CHỌN BẢN ĐỒ (10 ĐẤU TRƯỜNG)</div>
+              <div id="cg-map-list" class="cg-map-list"></div>
+            </div>
+
+            <div class="cg-map-preview-panel">
+              <div class="big-map-preview cg-big-preview">
+                <img id="cg-map-preview-img" src="/assets/maps/sakura_tree.png" alt="Map preview" />
+                <div id="cg-mirrored-watermark" class="mirrored-badge hidden">MIRRORED</div>
+              </div>
+              <div class="cg-map-meta">
+                <div class="cg-map-meta-left">
+                  <img id="cg-map-preview-ico" class="map-ico md" src="/assets/icons/map_sakura.png?v=11" alt="" />
+                  <div>
+                    <h2 id="cg-map-preview-name">Cây Hoa Anh Đào</h2>
+                    <p id="cg-map-preview-desc">Đấu trường 1560x880 đa tầng với hòm vũ khí &amp; Power-Up.</p>
+                  </div>
+                </div>
+                <label class="mirror-switch">
+                  <input id="cg-mirrored-toggle" type="checkbox" />
+                  <span class="mirror-switch-box">Mirrored (Lật gương)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 3: 4-SLOT PLAYER / AI SETUP -->
+          <div id="cg-step-3" class="cg-step-panel cg-slots-panel hidden">
+            <div id="cg-slots-grid" class="cg-slots-grid"></div>
+            <div id="cg-step3-error" class="inline-error hidden"></div>
+          </div>
+        </div>
+
+        <footer class="gm3-footer">
+          <button id="btn-cg-back" class="gm3-btn gm3-btn-red">Back</button>
+          <button id="btn-cg-next" class="gm3-btn gm3-btn-green">Continue</button>
+        </footer>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- 4. MULTIPLAYER SCREEN (LAN / Online WebSocket Rooms)             -->
+      <!-- ================================================================ -->
+      <section id="screen-multiplayer" class="overlay-screen gm3-shell hidden">
+        <header class="gm3-header">
+          <div class="gm3-header-left">
+            <h1 class="gm3-title">MULTIPLAYER · LAN / ONLINE</h1>
+          </div>
+          <div class="gm3-header-right">
+            <div class="lan-inline">
+              <span class="lan-tag">LAN:</span>
+              <div id="mp-lan-urls" class="lan-urls-inline">Đang kiểm tra...</div>
+            </div>
+          </div>
+        </header>
+
+        <div class="gm3-body">
+          <!-- PRE-LOBBY -->
+          <div id="mp-pre-lobby" class="mp-layout">
+            <div class="gm3-panel-card mp-profile-card">
+              <div class="section-kicker">HỒ SƠ ĐẤU SĨ</div>
+              <label class="gm3-field">
+                <span>Tên hiển thị</span>
+                <input id="mp-player-name" type="text" maxlength="16" value="Player 1" placeholder="Nhập tên..." />
+              </label>
+
+              <div id="mp-avatar-preview" class="mp-avatar-stage"></div>
+
+              <div class="ql-head" style="margin-top:8px;">
+                <span>TRANG BỊ</span>
+                <span id="mp-loadout-summary" class="ql-summary"></span>
+              </div>
+              <div class="ql-btn-row">
+                <button id="mp-loadout-gun" class="gm3-chip-btn gun-chip" type="button">
+                  <img class="ui-ico sm" src="/assets/icons/ui_gun.png?v=11" alt="" />
+                  <span>GUN</span>
+                </button>
+                <button id="mp-loadout-perk" class="gm3-chip-btn perk-chip" type="button">
+                  <img class="ui-ico sm" src="/assets/icons/ui_perk.png?v=11" alt="" />
+                  <span>PERK</span>
+                </button>
+              </div>
+              <div class="wardrobe-mini">
+                <div class="wardrobe-mini-head">
+                  <span>TRANG PHỤC &amp; MÀU SẮC</span>
+                  <span id="mp-outfit-summary" class="outfit-mini-label dark">Mặc định</span>
+                </div>
+                <div class="outfit-btn-row compact">
+                  <button id="mp-btn-hat" class="outfit-pick-btn" type="button">HAT</button>
+                  <button id="mp-btn-shirt" class="outfit-pick-btn" type="button">SHIRT</button>
+                  <button id="mp-btn-face" class="outfit-pick-btn" type="button">FACE</button>
+                </div>
+                <div id="mp-loadout-swatches" class="color-swatches"></div>
+              </div>
+            </div>
+
+            <div class="mp-actions-col">
+              <div class="gm3-panel-card">
+                <div class="section-kicker icon-kicker">
+                  <img class="ui-ico xs" src="/assets/icons/ui_home.png?v=11" alt="" />
+                  <span>TẠO PHÒNG MỚI</span>
+                </div>
+                <div class="gm3-form-grid">
+                  <label class="gm3-field">
+                    <span>Bản đồ</span>
+                    <div class="select-with-ico">
+                      <img id="mp-create-map-ico" class="map-ico sm" src="/assets/icons/map_sakura.png?v=11" alt="" />
+                      <select id="mp-create-map"></select>
+                    </div>
+                  </label>
+                  <label class="gm3-field">
+                    <span>Chế độ</span>
+                    <select id="mp-create-mode">
+                      <option value="ffa" selected>Free For All</option>
+                      <option value="tdm">Team Deathmatch</option>
+                      <option value="campaign">Campaign Co-op (Màn 1-10)</option>
+                    </select>
+                  </label>
+                  <label id="mp-create-stage-wrap" class="gm3-field hidden">
+                    <span>Màn Campaign</span>
+                    <select id="mp-create-stage"></select>
+                  </label>
+                  <label id="mp-create-stocks-wrap" class="gm3-field">
+                    <span>Số mạng</span>
+                    <select id="mp-create-stocks">
+                      <option value="3">3 mạng</option>
+                      <option value="5" selected>5 mạng</option>
+                      <option value="7">7 mạng</option>
+                    </select>
+                  </label>
+                  <label id="mp-create-bots-wrap" class="gm3-field">
+                    <span>Thêm Bot AI</span>
+                    <select id="mp-create-bots">
+                      <option value="0">0 Bot</option>
+                      <option value="1" selected>1 Bot</option>
+                      <option value="2">2 Bot</option>
+                      <option value="3">3 Bot</option>
+                    </select>
+                  </label>
+                  <label id="mp-create-diff-wrap" class="gm3-field">
+                    <span>Độ khó Bot</span>
+                    <select id="mp-create-diff">
+                      <option value="easy">Dễ</option>
+                      <option value="normal" selected>Bình thường</option>
+                      <option value="hard">Khó (Siêu khôn)</option>
+                    </select>
+                  </label>
+                  <label class="gm3-toggle-row" style="align-self:end;">
+                    <input id="mp-create-mirrored" type="checkbox" />
+                    <span>Lật gương (Mirrored)</span>
+                  </label>
+                </div>
+                <button id="btn-mp-create" class="gm3-btn gm3-btn-green full-w" style="margin-top:12px;">
+                  <img class="ui-ico sm" src="/assets/icons/ui_home.png?v=11" alt="" />
+                  <span>TẠO PHÒNG NGAY</span>
+                </button>
+              </div>
+
+              <div class="gm3-panel-card">
+                <div class="rooms-browser-head">
+                  <div class="section-kicker" style="margin-bottom:0;">PHÒNG ĐANG MỞ (1 CHẠM VÀO NGAY)</div>
+                  <button id="btn-mp-refresh-rooms" class="gm3-tool-btn sm" type="button">Làm mới</button>
+                </div>
+                <div id="mp-open-rooms" class="open-rooms-list">
+                  <div class="open-rooms-empty">Chưa có phòng nào đang mở — Hãy tạo phòng mới!</div>
+                </div>
+              </div>
+
+              <div class="gm3-panel-card">
+                <div class="section-kicker">VÀO PHÒNG BẠN BÈ</div>
+                <div class="mp-join-row">
+                  <input
+                    id="mp-join-code"
+                    type="text"
+                    maxlength="4"
+                    placeholder="MÃ 4 KÝ TỰ (VD: K7M2)"
+                    style="text-transform:uppercase;"
+                  />
+                  <button id="btn-mp-join" class="gm3-btn gm3-btn-blue">VÀO PHÒNG</button>
+                </div>
+                <div id="mp-error" class="inline-error hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- IN-LOBBY VIEW -->
+          <div id="mp-in-lobby" class="mp-lobby-layout hidden">
+            <div class="gm3-panel-card lobby-top-banner">
+              <div class="lobby-code-wrap">
+                <span class="lobby-code-label">MÃ PHÒNG</span>
+                <strong id="mp-lobby-code" class="lobby-code-big">----</strong>
+                <span id="mp-lobby-ping" class="ping-pill ping-good">PING: -- ms</span>
+              </div>
+              <div class="lobby-code-actions">
+                <button id="btn-mp-copy-code" class="gm3-tool-btn">Copy Mã</button>
+                <button id="btn-mp-copy-link" class="gm3-tool-btn">Copy Link Mời</button>
+                <button id="btn-mp-leave" class="gm3-btn gm3-btn-red sm">Rời phòng</button>
+              </div>
+            </div>
+
+            <div class="mp-lobby-grid">
+              <div class="gm3-panel-card">
+                <div class="section-kicker">NGƯỜI CHƠI TRONG PHÒNG</div>
+                <div id="mp-lobby-members" class="lobby-members-list"></div>
+                <div id="mp-guest-wait" class="wait-banner hidden">
+                  Đang chờ chủ phòng bấm Bắt Đầu...
+                </div>
+              </div>
+
+              <div id="mp-host-panel" class="gm3-panel-card">
+                <div class="section-kicker">CÀI ĐẶT PHÒNG (CHỦ PHÒNG)</div>
+                <div class="gm3-form-grid">
+                  <label class="gm3-field">
+                    <span>Bản đồ</span>
+                    <div class="select-with-ico">
+                      <img id="mp-lobby-map-ico" class="map-ico sm" src="/assets/icons/map_sakura.png?v=11" alt="" />
+                      <select id="mp-lobby-map"></select>
+                    </div>
+                  </label>
+                  <label class="gm3-field">
+                    <span>Chế độ</span>
+                    <select id="mp-lobby-mode">
+                      <option value="ffa">Free For All</option>
+                      <option value="tdm">Team Deathmatch</option>
+                      <option value="campaign">Campaign Co-op (Màn 1-10)</option>
+                    </select>
+                  </label>
+                  <label id="mp-lobby-stage-wrap" class="gm3-field hidden">
+                    <span>Màn Campaign</span>
+                    <select id="mp-lobby-stage"></select>
+                  </label>
+                  <label id="mp-lobby-stocks-wrap" class="gm3-field">
+                    <span>Số mạng</span>
+                    <select id="mp-lobby-stocks">
+                      <option value="3">3 mạng</option>
+                      <option value="5">5 mạng</option>
+                      <option value="7">7 mạng</option>
+                    </select>
+                  </label>
+                  <label id="mp-lobby-bots-wrap" class="gm3-field">
+                    <span>Bot AI</span>
+                    <select id="mp-lobby-bots">
+                      <option value="0">0 Bot</option>
+                      <option value="1">1 Bot</option>
+                      <option value="2">2 Bot</option>
+                      <option value="3">3 Bot</option>
+                    </select>
+                  </label>
+                  <label id="mp-lobby-diff-wrap" class="gm3-field">
+                    <span>Độ khó Bot</span>
+                    <select id="mp-lobby-diff">
+                      <option value="easy">Dễ</option>
+                      <option value="normal">Bình thường</option>
+                      <option value="hard">Khó (Siêu khôn)</option>
+                    </select>
+                  </label>
+                  <label class="gm3-toggle-row" style="align-self:end;">
+                    <input id="mp-lobby-mirrored" type="checkbox" />
+                    <span>Lật gương</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="gm3-footer">
+          <button id="btn-mp-back" class="gm3-btn gm3-btn-red">Back</button>
+          <div class="mp-footer-right">
+            <button id="btn-mp-ready" class="gm3-btn gm3-btn-blue hidden" type="button">SẴN SÀNG</button>
+            <button id="btn-mp-start" class="gm3-btn gm3-btn-green hidden">
+              <img class="ui-ico sm" src="/assets/icons/ui_play.png?v=11" alt="" />
+              <span>BẮT ĐẦU</span>
+            </button>
+          </div>
+        </footer>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- 5. CONTROLS & SETTINGS SCREEN                                    -->
+      <!-- ================================================================ -->
+      <section id="screen-settings" class="overlay-screen gm3-shell hidden">
+        <header class="gm3-header">
+          <div class="gm3-header-left">
+            <img class="ui-ico md" src="/assets/icons/ui_settings.png?v=11" alt="" />
+            <h1 class="gm3-title">CONTROLS &amp; SETTINGS</h1>
+          </div>
+        </header>
+
+        <div class="gm3-body settings-layout">
+          <div class="settings-col">
+            <div class="gm3-panel-card">
+              <div class="section-kicker">ĐỘ PHÂN GIẢI MÀN HÌNH (DISPLAY)</div>
+              <div id="set-res-group" class="res-btn-grid">
+                <button class="res-opt-btn active" data-res="auto">Auto (Vừa cửa sổ)</button>
+                <button class="res-opt-btn" data-res="1280x720">1280x720 (HD)</button>
+                <button class="res-opt-btn" data-res="1600x900">1600x900</button>
+                <button class="res-opt-btn" data-res="1920x1080">1920x1080 (Full HD)</button>
+              </div>
+              <button id="btn-set-fullscreen" class="gm3-btn gm3-btn-blue full-w" style="margin-top:10px;">
+                Toàn màn hình (Fullscreen)
+              </button>
+            </div>
+
+            <div class="gm3-panel-card">
+              <div class="section-kicker">ÂM THANH (AUDIO)</div>
+              <div class="audio-row">
+                <div class="audio-row-head">
+                  <strong>MUSIC (Nhạc nền)</strong>
+                  <div class="audio-row-controls">
+                    <span id="set-music-val" class="vol-pct">35%</span>
+                    <button id="btn-set-music-toggle" class="toggle-pill on">ON</button>
+                  </div>
+                </div>
+                <input id="set-music-slider" type="range" min="0" max="100" value="35" />
+                <div class="audio-track-bar">
+                  <span id="set-music-track">Đang phát: --</span>
+                  <button id="btn-set-music-next" class="gm3-tool-btn sm">Đổi bài</button>
+                </div>
+              </div>
+
+              <div class="audio-row" style="margin-top:12px;">
+                <div class="audio-row-head">
+                  <strong>SOUND FX (Hiệu ứng súng &amp; skill)</strong>
+                  <div class="audio-row-controls">
+                    <span id="set-sfx-val" class="vol-pct">85%</span>
+                    <button id="btn-set-sfx-toggle" class="toggle-pill on">ON</button>
+                  </div>
+                </div>
+                <input id="set-sfx-slider" type="range" min="0" max="100" value="85" />
+              </div>
+            </div>
+
+            <div class="gm3-panel-card">
+              <div class="section-kicker">ĐỒ HỌA PIXIJS &amp; CAMERA</div>
+              <div class="setting-toggle-line">
+                <span>Đồ họa GPU:</span>
+                <div class="seg-pair">
+                  <button id="btn-set-quality-high" class="seg-btn active">CAO (High)</button>
+                  <button id="btn-set-quality-turbo" class="seg-btn">SIÊU MƯỢT (Turbo)</button>
+                </div>
+              </div>
+              <div class="setting-toggle-line" style="margin-top:10px;">
+                <span>Camera theo người chơi:</span>
+                <div class="seg-pair">
+                  <button id="btn-set-cam-on" class="seg-btn active">BẬT</button>
+                  <button id="btn-set-cam-off" class="seg-btn">TẮT (Toàn map)</button>
+                </div>
+              </div>
+              <div class="setting-toggle-line" style="margin-top:10px;">
+                <span>Giới hạn FPS:</span>
+                <div id="set-fps-group" class="seg-pair">
+                  <button class="seg-btn active" data-fps="auto">Auto</button>
+                  <button class="seg-btn" data-fps="60">60</button>
+                  <button class="seg-btn" data-fps="120">120</button>
+                  <button class="seg-btn" data-fps="144">144</button>
+                </div>
+              </div>
+              <div class="setting-toggle-line" style="margin-top:10px;">
+                <span>VSync (Đồng bộ màn):</span>
+                <div class="seg-pair">
+                  <button id="btn-set-vsync-on" class="seg-btn active">BẬT</button>
+                  <button id="btn-set-vsync-off" class="seg-btn">TẮT (Mở khóa)</button>
+                </div>
+              </div>
+              <div class="setting-toggle-line" style="margin-top:10px;">
+                <span>Hiện bộ đếm FPS:</span>
+                <div class="seg-pair">
+                  <button id="btn-set-fps-on" class="seg-btn">BẬT</button>
+                  <button id="btn-set-fps-off" class="seg-btn active">TẮT</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-col">
+            <div class="gm3-panel-card keycap-card">
+              <div class="keycap-card-head p1">
+                <div>
+                  <span>PLAYER 1 CONTROLS</span>
+                  <small>Bấm vào từng phím để đổi · ESC để hủy</small>
+                </div>
+                <button id="btn-reset-keys-p1" class="gm3-tool-btn sm">Mặc định</button>
+              </div>
+              <div id="keybind-list-p1" class="keybind-grid"></div>
+            </div>
+
+            <div class="gm3-panel-card keycap-card">
+              <div class="keycap-card-head p2">
+                <div>
+                  <span>PLAYER 2 CONTROLS</span>
+                  <small>Local 2 Người Chung Máy · Bấm để đổi</small>
+                </div>
+                <button id="btn-reset-keys-p2" class="gm3-tool-btn sm">Mặc định</button>
+              </div>
+              <div id="keybind-list-p2" class="keybind-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="gm3-footer">
+          <button id="btn-set-back" class="gm3-btn gm3-btn-red">Back</button>
+          <div></div>
+        </footer>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- 6. CREDITS SCREEN                                                -->
+      <!-- ================================================================ -->
+      <section id="screen-credits" class="overlay-screen gm3-shell hidden">
+        <header class="gm3-header">
+          <div class="gm3-header-left">
+            <h1 class="gm3-title">CREDITS</h1>
+          </div>
+        </header>
+
+        <div class="gm3-body credits-body">
+          <div class="credits-hero-card">
+            <img class="credits-trophy-ico" src="/assets/icons/ui_trophy.png?v=11" alt="" />
+            <div class="credits-role">CREATOR &amp; LEAD DESIGNER</div>
+            <h2 class="credits-subin">SUBIN</h2>
+            <p class="credits-tagline">
+              Ý tưởng, thiết kế gameplay Knockback Mayhem v0.8, hệ thống 22 vũ khí, 10 màn Campaign trên 10 bản đồ độc nhất &amp; phong cách Gun Mayhem 3 Redux.
+            </p>
+          </div>
+
+          <div class="credits-grid">
+            <div class="gm3-panel-card credit-tile">
+              <h3>PixiJS v8 GPU Engine</h3>
+              <p>Công cụ dựng hình WebGL / WebGPU 2D siêu mượt 60 FPS cho toàn bộ đấu trường, thời tiết bão sấm &amp; hạt hiệu ứng.</p>
+            </div>
+            <div class="gm3-panel-card credit-tile">
+              <h3>ParticleFX Studio</h3>
+              <p>30 chuỗi flipbook hoạt ảnh đa khung hình cho lửa, sét Tesla, băng tinh, hố đen &amp; vụ nổ Overload 300%.</p>
+            </div>
+            <div class="gm3-panel-card credit-tile">
+              <h3>CC0 Audio &amp; Kenney / Warfork</h3>
+              <p>50 hiệu ứng âm thanh FPS / cận chiến / nguyên tố chuẩn 44.1kHz cùng hệ thống nhạc nền 3 bài động.</p>
+            </div>
+            <div class="gm3-panel-card credit-tile">
+              <h3>Gun Mayhem 3 Inspiration</h3>
+              <p>Tôn vinh tinh thần đấu trường hất văng cổ điển kết hợp cơ chế Smash Bros % và mạng LAN / Online.</p>
+            </div>
+          </div>
+        </div>
+
+        <footer class="gm3-footer">
+          <button id="btn-cred-back" class="gm3-btn gm3-btn-red">Back</button>
+          <div></div>
+        </footer>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- 7. IN-GAME HUD OVERLAY (Clean Killfeed + Slim GM3 Cards)         -->
+      <!-- ================================================================ -->
+      <section id="screen-hud" class="overlay-screen hud-overlay hidden">
+        <!-- Top-Left: Auto-Hiding Killfeed Only (NO Stage Banner clutter!) -->
+        <div class="hud-top-left">
+          <div id="hud-killfeed" class="hud-killfeed"></div>
+        </div>
+
+        <!-- Top-Center: Compact Stage 10 Boss Dodge Intermission Banner -->
+        <div id="boss-dodge-banner" class="boss-dodge-banner hidden">
+          <div class="bdb-kicker">OVERLORD KAEL — PHA NÉ ĐÒN</div>
+          <div class="bdb-row">
+            <span id="bdb-pattern" class="bdb-pattern">BÃO SÉT QUÉT SÂN</span>
+            <span id="bdb-timer" class="bdb-timer">8.0s</span>
+          </div>
+          <div class="bdb-track"><div id="bdb-bar-fill" class="bdb-fill"></div></div>
+        </div>
+
+        <!-- Perfect Dodge Reward Toast -->
+        <div id="perfect-dodge-toast" class="perfect-dodge-toast hidden">
+          <span id="perfect-dodge-text">PERFECT DODGE! -35% SÁT THƯƠNG</span>
+        </div>
+
+        <!-- Top-Right: Compact Controls -->
+        <div class="hud-top-right">
+          <span id="hud-ping-badge" class="ping-pill ping-good hidden">PING: -- ms</span>
+          <span id="hud-match-badge" class="hud-badge">Match</span>
+          <button id="btn-hud-cam" class="hud-mini-btn" title="Đổi Camera">CAM</button>
+          <button id="btn-hud-fs" class="hud-mini-btn" title="Toàn màn hình">FULL</button>
+          <button id="btn-hud-pause" class="hud-mini-btn pause-btn" title="Tạm dừng [ESC]">ESC</button>
+        </div>
+
+        <!-- Bottom-Center: Slim Compact White Gun Mayhem 3 Player Cards -->
+        <div id="hud-players" class="hud-players"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- MODALS                                                           -->
+      <!-- ================================================================ -->
+
+      <!-- MODAL: CUSTOM OPTIONS (Lives, Crates, Bot Diff, 14-Weapon Grid) -->
+      <div id="modal-custom-options" class="gm3-modal-backdrop hidden">
+        <div class="gm3-modal-window wide modal-pop">
+          <div class="modal-head">
+            <div class="modal-title-wrap">
+              <img class="ui-ico sm" src="/assets/icons/ui_settings.png?v=11" alt="" />
+              <h2>CUSTOM OPTIONS</h2>
+            </div>
+            <button id="btn-opt-close" class="modal-x">X</button>
+          </div>
+          <div class="modal-body">
+            <div class="opt-top-bar">
+              <div class="opt-box">
+                <span class="opt-label">SỐ MẠNG BAN ĐẦU</span>
+                <div class="stepper">
+                  <button id="btn-opt-stocks-dec" class="step-btn">-</button>
+                  <strong id="opt-stocks-val" class="opt-stocks-display">
+                    <span id="opt-stocks-num">5</span>
+                    <img class="ui-ico xs" src="/assets/icons/ui_heart.png?v=11" alt="" />
+                  </strong>
+                  <button id="btn-opt-stocks-inc" class="step-btn">+</button>
+                </div>
+              </div>
+              <div class="opt-box">
+                <span class="opt-label">HÒM VŨ KHÍ (CRATES)</span>
+                <label class="gm3-toggle-row compact">
+                  <input id="opt-crates-toggle" type="checkbox" checked />
+                  <span>Bật rơi hòm vũ khí</span>
+                </label>
+              </div>
+              <div class="opt-box">
+                <span class="opt-label">ĐỘ KHÓ AI MẶC ĐỊNH</span>
+                <select id="opt-bot-diff">
+                  <option value="easy">Dễ</option>
+                  <option value="normal" selected>Bình thường</option>
+                  <option value="hard">Khó (Siêu khôn)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="opt-weapon-head">
+              <div>
+                <strong>DANH SÁCH 80 SÚNG CHÍNH TRONG HÒM</strong>
+                <small>Lọc theo dòng súng và nhấp để Bật / Tắt khả năng rơi từ hòm</small>
+              </div>
+              <div class="opt-weapon-bulk">
+                <button id="btn-opt-all-weapons" class="gm3-tool-btn sm">Chọn hết</button>
+                <button id="btn-opt-none-weapons" class="gm3-tool-btn sm">Bỏ hết</button>
+                <button id="btn-opt-min-weapons" class="gm3-tool-btn sm">Mặc định</button>
+              </div>
+            </div>
+            <div id="opt-subcats" class="subcat-pills"></div>
+            <div id="opt-weapon-grid" class="opt-weapon-grid"></div>
+          </div>
+          <div class="modal-foot">
+            <button id="btn-opt-save" class="gm3-btn gm3-btn-green">Lưu tùy chỉnh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: WEAPON LIBRARY (GM3 5-Bar Stat Card + Melee/Pistol Equip) -->
+      <div id="modal-weapon-library" class="gm3-modal-backdrop hidden">
+        <div class="gm3-modal-window xwide modal-pop">
+          <div class="modal-head">
+            <div class="modal-title-wrap">
+              <img class="ui-ico sm" src="/assets/icons/ui_gun.png?v=11" alt="" />
+              <h2 id="wlib-title">THƯ VIỆN VŨ KHÍ (WEAPON LIBRARY)</h2>
+            </div>
+            <button id="btn-wlib-close" class="modal-x">X</button>
+          </div>
+          <div class="modal-body wlib-layout">
+            <div class="wlib-left">
+              <div id="wlib-tabs" class="wlib-tabs">
+                <button class="wlib-tab active" data-wcat="pistol">
+                  <img src="/assets/icons/icon_pistol.png?v=11" alt="" onerror="this.style.display='none'" />
+                  <span>10 Súng Lục (Ô 2)</span>
+                </button>
+                <button class="wlib-tab" data-wcat="melee">
+                  <img src="/assets/icons/icon_melee.png?v=11" alt="" onerror="this.style.display='none'" />
+                  <span>10 Dao (Ô 1)</span>
+                </button>
+                <button class="wlib-tab" data-wcat="primary">
+                  <img src="/assets/icons/ui_gun.png?v=11" alt="" onerror="this.style.display='none'" />
+                  <span>80 Súng Chính (Hòm)</span>
+                </button>
+              </div>
+              <div id="wlib-subcats" class="subcat-pills hidden"></div>
+              <div id="wlib-grid" class="wlib-grid"></div>
+            </div>
+
+            <div class="wlib-detail-card">
+              <div class="wlib-detail-art">
+                <img id="wlib-detail-img" src="" alt="Weapon" />
+              </div>
+              <div class="wlib-cat-row">
+                <div id="wlib-detail-cat" class="wlib-cat-tag">SÚNG LỤC</div>
+                <span id="wlib-detail-theme" class="wlib-theme-badge">DRAGON</span>
+              </div>
+              <h3 id="wlib-detail-name" class="wlib-name">Súng Rồng Lửa</h3>
+              <div class="wlib-skill-pill">
+                <img class="ui-ico xs" src="/assets/icons/ui_skill.png?v=11" alt="" />
+                <span id="wlib-detail-skill">Skill: Hơi Thở Rồng</span>
+              </div>
+
+              <!-- Gun Mayhem 3 5-Bar Stat Card -->
+              <div id="wlib-bars" class="wlib-bars">
+                <div class="stat-bar-row">
+                  <span>Damage</span>
+                  <div class="stat-track"><div class="stat-fill dmg" data-stat="damage"></div></div>
+                </div>
+                <div class="stat-bar-row">
+                  <span>Knockback</span>
+                  <div class="stat-track"><div class="stat-fill kb" data-stat="knockback"></div></div>
+                </div>
+                <div class="stat-bar-row">
+                  <span>Fire Rate</span>
+                  <div class="stat-track"><div class="stat-fill rate" data-stat="fireRate"></div></div>
+                </div>
+                <div class="stat-bar-row">
+                  <span>Ammo</span>
+                  <div class="stat-track"><div class="stat-fill ammo" data-stat="ammo"></div></div>
+                </div>
+                <div class="stat-bar-row">
+                  <span>Reload / CD</span>
+                  <div class="stat-track"><div class="stat-fill reload" data-stat="reload"></div></div>
+                </div>
+              </div>
+
+              <div id="wlib-equip-status" class="wlib-equip-status"></div>
+              <button id="btn-wlib-equip" class="gm3-btn gm3-btn-green full-w">TRANG BỊ VŨ KHÍ NÀY</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: 6-PERK DIAMOND PICKER -->
+      <div id="modal-perk-picker" class="gm3-modal-backdrop hidden">
+        <div class="gm3-modal-window modal-pop">
+          <div class="modal-head">
+            <div class="modal-title-wrap">
+              <img class="ui-ico sm" src="/assets/icons/ui_perk.png?v=11" alt="" />
+              <h2 id="perk-modal-title">CHỌN PERK BỔ TRỢ</h2>
+            </div>
+            <button id="btn-perk-close" class="modal-x">X</button>
+          </div>
+          <div class="modal-body">
+            <div id="perk-grid" class="perk-diamond-grid"></div>
+            <div id="perk-desc-box" class="perk-desc-box">Chọn 1 Perk để nhận lợi thế chiến đấu suốt trận.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: 48-OUTFIT PICKER (16 HATS / 16 SHIRTS / 16 FACES) -->
+      <div id="modal-outfit-picker" class="gm3-modal-backdrop hidden">
+        <div class="gm3-modal-window wide modal-pop">
+          <div class="modal-head">
+            <div class="modal-title-wrap">
+              <img class="ui-ico sm" src="/assets/icons/ui_perk.png?v=11" alt="" />
+              <h2 id="outfit-modal-title">TRANG PHỤC CHIẾN BINH (48 MÓN)</h2>
+            </div>
+            <button id="btn-outfit-close" class="modal-x">X</button>
+          </div>
+          <div class="modal-body">
+            <div id="outfit-tabs" class="wlib-tabs">
+              <button class="wlib-tab active" data-ocat="hat" type="button">MŨ / NÓN (16)</button>
+              <button class="wlib-tab" data-ocat="shirt" type="button">ÁO / GIÁP (16)</button>
+              <button class="wlib-tab" data-ocat="face" type="button">KHUÔN MẶT (16)</button>
+            </div>
+            <div id="outfit-grid" class="outfit-grid"></div>
+          </div>
+          <div class="modal-foot">
+            <button id="btn-outfit-done" class="gm3-btn gm3-btn-green">Hoàn tất</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: ESC PAUSE (Title-Screen Floating Text + Hover Ribbon Style) -->
+      <div id="modal-pause" class="pause-screen-overlay hidden">
+        <div class="pause-title-left">
+          <div class="pause-kicker">MATCH PAUSED</div>
+          <h2 class="pause-big-heading">GAME PAUSED</h2>
+          <p class="pause-hint">Nhấn ESC để tiếp tục trận đấu</p>
+        </div>
+
+        <div id="pause-hover-ribbon" class="title-hover-ribbon hidden">
+          <div class="ribbon-inner">
+            <span class="ribbon-accent"></span>
+            <p id="pause-hover-desc" class="ribbon-desc"></p>
+          </div>
+        </div>
+
+        <nav id="pause-menu-list" class="title-menu-list" aria-label="Pause Menu">
+          <button
+            id="btn-pause-resume"
+            class="title-menu-item pause-menu-item"
+            data-desc="Quay lại trận đấu ngay lập tức (ESC)."
+          >
+            Resume Game
+          </button>
+          <button
+            id="btn-pause-settings"
+            class="title-menu-item pause-menu-item"
+            data-desc="Chỉnh độ phân giải, âm lượng, đồ họa PixiJS và xem phím bấm."
+          >
+            Controls &amp; Settings
+          </button>
+          <button
+            id="btn-pause-restart"
+            class="title-menu-item pause-menu-item"
+            data-desc="Bắt đầu lại màn chơi hiện tại từ đầu."
+          >
+            Restart
+          </button>
+          <button
+            id="btn-pause-exit"
+            class="title-menu-item pause-menu-item pause-exit"
+            data-desc="Thoát trận và quay về sảnh chính."
+          >
+            Exit to Menu
+          </button>
+        </nav>
+      </div>
+
+      <!-- MODAL: POST-GAME SUMMARY DOSSIER (Gun Mayhem 3 Manila Folder Style) -->
+      <div id="modal-postgame" class="gm3-modal-backdrop hidden">
+        <div class="dossier-wrapper modal-pop">
+          <div class="dossier-tab">MATCH REPORT · REDUX v0.8</div>
+          <div class="dossier-paperclip" aria-hidden="true">
+            <svg viewBox="0 0 40 90" width="36" height="82" fill="none">
+              <path
+                d="M12 24V66C12 75 28 75 28 66V18C28 6 8 6 8 18V62C8 80 32 80 32 62V26"
+                stroke="#6b7280"
+                stroke-width="4.5"
+                stroke-linecap="round"
+              />
+              <path
+                d="M12 24V66C12 75 28 75 28 66V18C28 6 8 6 8 18V62C8 80 32 80 32 62V26"
+                stroke="#d1d5db"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+
+          <div class="dossier-header">
+            <div class="dossier-tilted-ribbon">POST GAME SUMMARY</div>
+            <div class="dossier-winner-row">
+              <img class="ui-ico md" src="/assets/icons/ui_trophy.png?v=11" alt="" />
+              <h2 id="pg-banner" class="dossier-winner">VICTORY!</h2>
+            </div>
+            <div id="pg-subbanner" class="dossier-subbanner"></div>
+          </div>
+
+          <div id="pg-columns" class="dossier-columns"></div>
+
+          <div class="dossier-actions">
+            <button id="btn-pg-next" class="dossier-cta green hidden">
+              <span>MÀN TIẾP THEO</span>
+            </button>
+            <button id="btn-pg-rematch" class="dossier-cta orange">
+              <span>ĐẤU LẠI</span>
+            </button>
+            <button id="btn-pg-continue" class="dossier-cta green">
+              <span>CONTINUE</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- EXACT REQUIRED SCRIPT LOAD ORDER (?v=33) -->
+  <script src="/vendor/pixi.min.js"></script>
+  <script src="/shared/engine.js?v=33"></script>
+  <script src="/audio.js?v=33"></script>
+  <script src="/pixi-vfx.js?v=33"></script>
+  <script src="/pixi-renderer.js?v=33"></script>
+  <script src="/story-data.js?v=33"></script>
+  <script src="/config.js?v=33"></script>
+  <script src="/game.js?v=33"></script>
+</body>
+</html>
