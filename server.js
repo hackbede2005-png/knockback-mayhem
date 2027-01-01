@@ -132,7 +132,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(filePath).pipe(res);
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, perMessageDeflate: false });
 
 function randomRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -344,6 +344,10 @@ function leaveCurrentRoom(client) {
 }
 
 wss.on('connection', (ws) => {
+  // Disable Nagle's algorithm for instant low-latency WebSocket packets (kills 40-200ms TCP buffering)
+  if (ws._socket && typeof ws._socket.setNoDelay === 'function') {
+    ws._socket.setNoDelay(true);
+  }
   const client = {
     id: `p_${nextClientId++}`,
     name: `Player ${nextClientId - 1}`,
@@ -564,14 +568,18 @@ wss.on('connection', (ws) => {
   });
 });
 
-// 60Hz simulation tick with 144Hz-safe pulse latching, steady 30Hz lean snapshot broadcast
+// Drift-free 60Hz simulation tick with 144Hz-safe pulse latching + 60Hz lean snapshot broadcast
 const TICK_DT = 1 / 60;
+const TICK_MS = 1000 / 60;
 const mergedInputScratch = {
   left: false, right: false, jump: false, down: false,
   shoot: false, bomb: false, skill: false, slot1: false, slot2: false, swap: false
 };
 
-setInterval(() => {
+let lastServerTickMs = Date.now();
+let serverAccumMs = 0;
+
+function stepAllRoomsOnce() {
   for (const room of rooms.values()) {
     if (!room.inGame || !room.engine) continue;
 
@@ -605,16 +613,29 @@ setInterval(() => {
       if (!room.pendingEvents) room.pendingEvents = [];
       for (let i = 0; i < evts.length; i++) room.pendingEvents.push(evts[i]);
     }
-    if (room.tickCount % 2 === 0) {
-      broadcastRoom(room, {
-        type: 'state',
-        snapshot: room.engine.getSnapshot(room.tickCount <= 4),
-        events: room.pendingEvents || []
-      });
-      room.pendingEvents = [];
-    }
+    // Broadcast at full 60Hz for butter-smooth low-latency online gameplay
+    broadcastRoom(room, {
+      type: 'state',
+      snapshot: room.engine.getSnapshot(room.tickCount <= 4),
+      events: room.pendingEvents || []
+    });
+    room.pendingEvents = [];
   }
-}, 1000 / 60);
+}
+
+setInterval(() => {
+  const nowMs = Date.now();
+  const delta = Math.min(100, Math.max(0, nowMs - lastServerTickMs));
+  lastServerTickMs = nowMs;
+  serverAccumMs += delta;
+  let steps = 0;
+  while (serverAccumMs >= TICK_MS && steps < 3) {
+    stepAllRoomsOnce();
+    serverAccumMs -= TICK_MS;
+    steps++;
+  }
+  if (serverAccumMs > TICK_MS * 3) serverAccumMs = 0;
+}, 8);
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('===============================================');

@@ -331,6 +331,171 @@
   let pingTimerId = 0;
   let onlinePlatformsCache = null;
 
+  // Zero-GC local Client-Side Prediction state for 0ms perceived input responsiveness online
+  const predPlayer = {
+    active: false,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    onGround: false,
+    jumpsLeft: 2,
+    prevJump: false,
+    dropTimer: 0,
+    lastAlive: false
+  };
+
+  function resetPredPlayer() {
+    predPlayer.active = false;
+    predPlayer.vx = 0;
+    predPlayer.vy = 0;
+    predPlayer.onGround = false;
+    predPlayer.jumpsLeft = 2;
+    predPlayer.prevJump = false;
+    predPlayer.dropTimer = 0;
+    predPlayer.lastAlive = false;
+  }
+
+  function reconcilePredPlayerFromSnapshot(snap) {
+    if (!snap || !snap.players || !myClientId) return;
+    let me = null;
+    for (let i = 0; i < snap.players.length; i++) {
+      if (snap.players[i].id === myClientId) { me = snap.players[i]; break; }
+    }
+    if (!me || !me.alive) {
+      predPlayer.active = false;
+      predPlayer.lastAlive = false;
+      return;
+    }
+    const halfRttSec = Math.min(0.11, Math.max(0.008, (currentPingMs || 50) * 0.0005));
+    const targetX = me.x + (me.vx || 0) * halfRttSec;
+    const targetY = me.y + (me.vy || 0) * halfRttSec;
+
+    if (!predPlayer.active || !predPlayer.lastAlive) {
+      predPlayer.active = true;
+      predPlayer.lastAlive = true;
+      predPlayer.x = targetX;
+      predPlayer.y = targetY;
+      predPlayer.vx = me.vx || 0;
+      predPlayer.vy = me.vy || 0;
+      predPlayer.facing = me.facing || 1;
+      predPlayer.onGround = !!me.onGround;
+      predPlayer.jumpsLeft = me.jumpsLeft != null ? me.jumpsLeft : 2;
+      return;
+    }
+
+    const dx = targetX - predPlayer.x;
+    const dy = targetY - predPlayer.y;
+    const distSq = dx * dx + dy * dy;
+    const dvx = (me.vx || 0) - predPlayer.vx;
+    const dvy = (me.vy || 0) - predPlayer.vy;
+    const velJump = dvx * dvx + dvy * dvy;
+
+    // Hard snap on respawn / teleport / massive desync (> 145px)
+    if (distSq > 21025) {
+      predPlayer.x = targetX;
+      predPlayer.y = targetY;
+      predPlayer.vx = me.vx || 0;
+      predPlayer.vy = me.vy || 0;
+      predPlayer.onGround = !!me.onGround;
+      predPlayer.jumpsLeft = me.jumpsLeft != null ? me.jumpsLeft : 2;
+      return;
+    }
+
+    // Adopt sudden knockback impulses from bullets/bombs immediately
+    if (velJump > 48400) {
+      predPlayer.vx = me.vx || 0;
+      predPlayer.vy = me.vy || 0;
+    } else {
+      predPlayer.vx += dvx * 0.14;
+      predPlayer.vy += dvy * 0.14;
+    }
+
+    // Gentle reconciliation keeps local movement 0ms-responsive without rubberbanding
+    const posBlend = distSq > 2500 ? 0.28 : 0.14;
+    predPlayer.x += dx * posBlend;
+    predPlayer.y += dy * posBlend;
+    if (me.onGround && predPlayer.vy >= 0) {
+      predPlayer.onGround = true;
+      predPlayer.jumpsLeft = Math.max(predPlayer.jumpsLeft, me.jumpsLeft != null ? me.jumpsLeft : 2);
+    }
+  }
+
+  function stepPredPlayer(dt, inp, snap) {
+    if (!predPlayer.active || !snap) return;
+    const GRAVITY = 1540;
+    const MOVE_ACCEL = 3200;
+    const AIR_ACCEL = 1900;
+    const MAX_SPEED = 292;
+    const GROUND_FRICTION = 3800;
+    const AIR_FRICTION = 480;
+    const JUMP_VY = -645;
+    const DOUBLE_JUMP_VY = -595;
+    const HALF_W = 17;
+    const HALF_H = 22;
+
+    const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    if (dir !== 0) {
+      predPlayer.facing = dir;
+      const accel = predPlayer.onGround ? MOVE_ACCEL : AIR_ACCEL;
+      if (Math.abs(predPlayer.vx) <= MAX_SPEED || Math.sign(predPlayer.vx) !== dir) {
+        predPlayer.vx += dir * accel * dt;
+        if (Math.abs(predPlayer.vx) > MAX_SPEED && Math.sign(predPlayer.vx) === dir) {
+          predPlayer.vx = dir * MAX_SPEED;
+        }
+      }
+    } else {
+      const friction = predPlayer.onGround ? GROUND_FRICTION : AIR_FRICTION;
+      if (Math.abs(predPlayer.vx) <= friction * dt) predPlayer.vx = 0;
+      else predPlayer.vx -= Math.sign(predPlayer.vx) * friction * dt;
+    }
+
+    if (inp.jump && !predPlayer.prevJump && predPlayer.jumpsLeft > 0) {
+      const isFirst = predPlayer.onGround || predPlayer.jumpsLeft >= 2;
+      predPlayer.vy = isFirst ? JUMP_VY : DOUBLE_JUMP_VY;
+      predPlayer.onGround = false;
+      predPlayer.jumpsLeft = Math.max(0, predPlayer.jumpsLeft - 1);
+    }
+    predPlayer.prevJump = !!inp.jump;
+
+    if (inp.down && predPlayer.onGround) {
+      predPlayer.dropTimer = 0.22;
+      predPlayer.onGround = false;
+      predPlayer.y += 4;
+    }
+    if (predPlayer.dropTimer > 0) predPlayer.dropTimer = Math.max(0, predPlayer.dropTimer - dt);
+
+    const lowGrav = !!(snap.lowGravAll || (snap.mapId === 'space_station'));
+    const gravMult = lowGrav ? 0.62 : 1.0;
+    predPlayer.vy = Math.min(920, predPlayer.vy + GRAVITY * gravMult * dt);
+
+    const prevBottom = predPlayer.y + HALF_H;
+    predPlayer.x += predPlayer.vx * dt;
+    predPlayer.y += predPlayer.vy * dt;
+    predPlayer.onGround = false;
+
+    const plats = snap.platforms || onlinePlatformsCache;
+    if (plats && predPlayer.vy >= 0 && predPlayer.dropTimer <= 0) {
+      const newBottom = predPlayer.y + HALF_H;
+      for (let i = 0; i < plats.length; i++) {
+        const pl = plats[i];
+        if (
+          predPlayer.x + HALF_W > pl.x + 2 &&
+          predPlayer.x - HALF_W < pl.x + pl.w - 2 &&
+          prevBottom <= pl.y + 10 &&
+          newBottom >= pl.y
+        ) {
+          predPlayer.y = pl.y - HALF_H;
+          predPlayer.vy = 0;
+          predPlayer.onGround = true;
+          predPlayer.jumpsLeft = 2;
+          break;
+        }
+      }
+    }
+  }
+
   // Renderer & Viewport Dimensions
   let rendererReady = false;
   let viewW = 1280;
@@ -2768,6 +2933,9 @@
       } else if (msg.type === 'match_started') {
         currentRoom = msg.room;
         onlinePlatformsCache = msg.platforms || null;
+        resetPredPlayer();
+        onlineSnapTime = 0;
+        onlineSnapInterval = 16.7;
         if (currentRoom.mode === 'campaign') {
           activeCampaignStage = CAMPAIGN_STAGES.find((s) => s.id === (currentRoom.campaignStageId || 1)) || null;
         } else {
@@ -2784,8 +2952,8 @@
         const nowTs = performance.now();
         if (onlineSnapTime > 0) {
           const gap = nowTs - onlineSnapTime;
-          if (gap >= 15 && gap <= 80) {
-            onlineSnapInterval = onlineSnapInterval * 0.7 + gap * 0.3;
+          if (gap >= 10 && gap <= 65) {
+            onlineSnapInterval = onlineSnapInterval * 0.75 + gap * 0.25;
           }
         }
         onlineSnapTime = nowTs;
@@ -2794,6 +2962,7 @@
           else if (onlinePlatformsCache) msg.snapshot.platforms = onlinePlatformsCache;
         }
         currentSnapshot = msg.snapshot;
+        reconcilePredPlayerFromSnapshot(currentSnapshot);
         if (msg.events && msg.events.length) handleGameEvents(msg.events, currentSnapshot);
       }
     };
@@ -4288,7 +4457,7 @@
   function renderInterpolated(snap, pCache, bCache, alpha, dt, isAttract, timeSec) {
     if (!snap || !rendererReady || !renderer) return;
 
-    const doInterp = alpha >= 0 && alpha < 0.96;
+    const doInterp = (alpha >= 0 && alpha < 0.96) || (!isAttract && matchMode === 'online');
     let pCount = 0;
     let bCount = 0;
 
@@ -4299,16 +4468,22 @@
         for (let i = 0; i < pCount; i++) {
           const p = players[i];
           let sv = savedPlayerCoords[i];
-          if (!sv) { sv = { x: p.x, y: p.y }; savedPlayerCoords[i] = sv; }
-          else { sv.x = p.x; sv.y = p.y; }
-          const prev = pCache[p.id];
-          if (prev) {
-            const dx = p.x - prev.x;
-            const dy = p.y - prev.y;
-            // Skip teleport/respawn jumps so sprites never streak across the map
-            if (dx * dx + dy * dy < 48400) {
-              p.x = prev.x + dx * alpha;
-              p.y = prev.y + dy * alpha;
+          if (!sv) { sv = { x: p.x, y: p.y, facing: p.facing }; savedPlayerCoords[i] = sv; }
+          else { sv.x = p.x; sv.y = p.y; sv.facing = p.facing; }
+          if (!isAttract && matchMode === 'online' && predPlayer.active && p.id === myClientId && p.alive) {
+            p.x = predPlayer.x;
+            p.y = predPlayer.y;
+            p.facing = predPlayer.facing;
+          } else {
+            const prev = pCache[p.id];
+            if (prev) {
+              const dx = p.x - prev.x;
+              const dy = p.y - prev.y;
+              // Skip teleport/respawn jumps so sprites never streak across the map
+              if (dx * dx + dy * dy < 48400) {
+                p.x = prev.x + dx * alpha;
+                p.y = prev.y + dy * alpha;
+              }
             }
           }
         }
@@ -4362,6 +4537,7 @@
       for (let i = 0; i < pCount; i++) {
         players[i].x = savedPlayerCoords[i].x;
         players[i].y = savedPlayerCoords[i].y;
+        if (savedPlayerCoords[i].facing !== undefined) players[i].facing = savedPlayerCoords[i].facing;
       }
       const bullets = snap.bullets;
       for (let i = 0; i < bCount; i++) {
@@ -4479,16 +4655,20 @@
       if (matchMode === 'online') {
         pCache = onlinePrevPlayers;
         bCache = onlinePrevBullets;
-        if (ws && ws.readyState === 1 && !isPaused && !winnerShown) {
+        if (!isPaused && !winnerShown) {
           const inp = readP1Input(false);
-          const encoded = JSON.stringify(inp);
-          if (encoded !== lastInputSent) {
-            lastInputSent = encoded;
-            ws.send(JSON.stringify({ type: 'input', input: inp }));
+          if (ws && ws.readyState === 1) {
+            const encoded = JSON.stringify(inp);
+            if (encoded !== lastInputSent) {
+              lastInputSent = encoded;
+              ws.send(JSON.stringify({ type: 'input', input: inp }));
+            }
           }
+          stepPredPlayer(dt, inp, currentSnapshot);
         }
         if (onlineSnapTime > 0) {
-          renderAlpha = Math.min(1, Math.max(0, (now - onlineSnapTime) / Math.max(16, onlineSnapInterval)));
+          // Gentle extrapolation up to 1.18 eliminates micro-freezes on 5-15ms packet jitter
+          renderAlpha = Math.min(1.18, Math.max(0, (now - onlineSnapTime) / Math.max(12, onlineSnapInterval)));
         }
       } else if (localEngine && !isPaused && !cutsceneActive) {
         simAccum += dt;
